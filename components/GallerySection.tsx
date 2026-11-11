@@ -8,11 +8,9 @@ import Composition, { type CompositionHandle } from "@/components/Composition";
 import Rack from "@/components/Rack";
 import { useUnsealedToken } from "@/lib/useUnsealedToken";
 import { usePressedSeconds } from "@/lib/usePressedSeconds";
-import { TOTAL_SECONDS } from "@/constants";
+import { CLAIM_ENABLED, HIGHLIGHT_MINT_URL, TOTAL_SECONDS } from "@/constants";
 import { getTokensOwnedBy } from "@/lib/sleeves";
 
-const HIGHLIGHT_MINT_URL =
-  "https://highlight.xyz/mint/base:0x4428be530724b5ee47e4cb0061f77024933a4dc3";
 
 // viem nests the real cause; walk the chain rather than matching one message.
 function isNetworkError(err: unknown): boolean {
@@ -132,14 +130,7 @@ export default function GallerySection({
           <p className="text-body text-white/60 mb-3 text-pretty">
             every sleeve you hold is pressed.
           </p>
-          <a
-            href={HIGHLIGHT_MINT_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="block w-full py-2.5 text-body text-center text-white/90 border border-white/40 rounded-lg hover:border-white/70 transition-colors"
-          >
-            get a sleeve on Highlight →
-          </a>
+          <GetSleeveLink />
         </div>
       );
     }
@@ -153,14 +144,7 @@ export default function GallerySection({
           <p className="text-body text-white/60 mb-3 text-pretty">
             hold a sleeve? connect above and press your second.
           </p>
-          <a
-            href={HIGHLIGHT_MINT_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="block w-full py-2.5 text-body text-center text-white/90 border border-white/40 rounded-lg hover:border-white/70 transition-colors"
-          >
-            get a sleeve on Highlight →
-          </a>
+          <GetSleeveLink />
         </div>
       );
     }
@@ -241,5 +225,23 @@ export default function GallerySection({
         />
       </div>
     </div>
+  );
+}
+
+// Before the cutover the sale is on Highlight. After it, the ritual is here.
+function GetSleeveLink() {
+  const className =
+    "block w-full py-2.5 text-body text-center text-white/90 border border-white/40 rounded-lg hover:border-white/70 transition-colors";
+  if (CLAIM_ENABLED) {
+    return (
+      <Link href="/claim" className={className}>
+        claim a silent second →
+      </Link>
+    );
+  }
+  return (
+    <a href={HIGHLIGHT_MINT_URL} target="_blank" rel="noopener noreferrer" className={className}>
+      get a sleeve on Highlight →
+    </a>
   );
 }

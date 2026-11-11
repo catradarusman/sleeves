@@ -182,3 +182,49 @@ export const ERC721_ABI = [
 
 export const SOUND_CONTRACT_ADDRESS = SOUND_CONTRACT;
 export const SLEEVES_CONTRACT_ADDRESS = SLEEVES_CONTRACT;
+
+// SleevesMinter (contract/src/SleevesMinter.sol)
+export const MINTER_ABI = [
+  {
+    type: "function",
+    name: "mint",
+    inputs: [],
+    outputs: [{ name: "tokenId", type: "uint256", internalType: "uint256" }],
+    stateMutability: "payable",
+  },
+  {
+    type: "function",
+    name: "PRICE",
+    inputs: [],
+    outputs: [{ name: "", type: "uint256", internalType: "uint256" }],
+    stateMutability: "view",
+  },
+] as const;
+
+// Highlight ERC721GeneralSequence: total ever minted, burned tokens included.
+// The next token id is supply() + 1. totalSupply() drops on burn, so never use it for this.
+export const SEQUENCE_SUPPLY_ABI = [
+  {
+    type: "function",
+    name: "supply",
+    inputs: [],
+    outputs: [{ name: "", type: "uint256", internalType: "uint256" }],
+    stateMutability: "view",
+  },
+] as const;
+
+export const CHAINLINK_FEED_ABI = [
+  {
+    type: "function",
+    name: "latestRoundData",
+    inputs: [],
+    outputs: [
+      { name: "roundId", type: "uint80", internalType: "uint80" },
+      { name: "answer", type: "int256", internalType: "int256" },
+      { name: "startedAt", type: "uint256", internalType: "uint256" },
+      { name: "updatedAt", type: "uint256", internalType: "uint256" },
+      { name: "answeredInRound", type: "uint80", internalType: "uint80" },
+    ],
+    stateMutability: "view",
+  },
+] as const;
