@@ -8,11 +8,13 @@ const RPC = "https://base-rpc.publicnode.com";
 const SLEEVES = "0x4428be530724b5ee47e4cb0061f77024933a4dc3";
 const c = createPublicClient({ chain: base, transport: http(RPC, { timeout: 20000 }) });
 const abi = [
-  { type:"function", name:"totalSupply", inputs:[], outputs:[{type:"uint256"}], stateMutability:"view" },
+  { type:"function", name:"supply", inputs:[], outputs:[{type:"uint256"}], stateMutability:"view" },
   { type:"function", name:"tokenURI", inputs:[{type:"uint256"}], outputs:[{type:"string"}], stateMutability:"view" },
 ];
 
-const supply = Number(await c.readContract({ address: SLEEVES, abi, functionName: "totalSupply" }));
+// supply() counts every mint, burned tokens included. totalSupply() drops on burn,
+// which would cut the newest ids off the index.
+const supply = Number(await c.readContract({ address: SLEEVES, abi, functionName: "supply" }));
 console.log("minted:", supply);
 
 const ids = Array.from({ length: supply }, (_, i) => i + 1);
