@@ -10,6 +10,8 @@ import SiteHeader from "@/components/SiteHeader";
 import ConnectButton from "@/components/ConnectButton";
 import SleeveImage from "@/components/SleeveImage";
 import { sleeveMeta } from "@/lib/sleeveIndex";
+import { fetchSleeveMeta } from "@/lib/sleeveMetaFallback";
+import { useQuery } from "@tanstack/react-query";
 
 import { getTokensOwnedBy } from "@/lib/sleeves";
 import { SLEEVES_SOUND_ABI, SOUND_CONTRACT_ADDRESS } from "@/lib/contracts";
@@ -47,6 +49,19 @@ export default function PressPicker() {
     query: { enabled: (tokenIds ?? []).length > 0 },
   });
 
+  // Sleeves minted after the last index build come from the chain.
+  const { data: runtimeMeta } = useQuery({
+    queryKey: ["sleeveMetaBatch", tokenIds],
+    queryFn: () => fetchSleeveMeta((tokenIds ?? []).filter((id) => sleeveMeta(id) === null)),
+    enabled: (tokenIds ?? []).some((id) => sleeveMeta(id) === null),
+    staleTime: Infinity,
+  });
+  const metaOf = (id: number) => sleeveMeta(id) ?? runtimeMeta?.get(id) ?? null;
+  const labelOf = (id: number) => {
+    const m = metaOf(id);
+    return m ? `sleeve #${m.second}` : "a sleeve";
+  };
+
   return (
     <main className="min-h-screen px-4 pt-4 pb-10 sm:px-6 lg:px-8 max-w-lg lg:max-w-4xl mx-auto">
       <SiteHeader />
@@ -73,9 +88,9 @@ export default function PressPicker() {
               if (pressed) {
                 return (
                   <div key={id} className="opacity-50">
-                    <SleeveImage src={sleeveMeta(id)?.image ?? null} size={320} sizes="(min-width: 1024px) 240px, (min-width: 640px) 33vw, 45vw" className="w-full" />
+                    <SleeveImage src={metaOf(id)?.image ?? null} size={320} sizes="(min-width: 1024px) 240px, (min-width: 640px) 33vw, 45vw" className="w-full" />
                     <p className="mt-2 text-body text-white/60">
-                      sleeve #{sleeveMeta(id)?.second ?? id}
+                      {labelOf(id)}
                     </p>
                     <p className="text-caption text-paper/60">pressed</p>
                   </div>
@@ -88,13 +103,13 @@ export default function PressPicker() {
                   className="group block rounded-[2px] transition-transform active:scale-[0.98]"
                 >
                   <SleeveImage
-                    src={sleeveMeta(id)?.image ?? null}
+                    src={metaOf(id)?.image ?? null}
                     size={320}
                     sizes="(min-width: 1024px) 240px, (min-width: 640px) 33vw, 45vw"
                     className="w-full brightness-[0.92] transition-[filter] duration-500 group-hover:brightness-110"
                   />
                   <p className="mt-2 text-body text-white/90">
-                    sleeve #{sleeveMeta(id)?.second ?? id}
+                    {labelOf(id)}
                   </p>
                   <p className="text-caption text-paper/60">press this second →</p>
                 </Link>

@@ -8,7 +8,7 @@ import { SLEEVES_SOUND_ABI, SOUND_CONTRACT_ADDRESS } from "@/lib/contracts";
 import { getClient } from "@/lib/sleeves";
 import { decodeOgg } from "@/lib/audio";
 import SleeveImage from "@/components/SleeveImage";
-import { sleeveMeta } from "@/lib/sleeveIndex";
+import { useSleeveMeta } from "@/lib/useSleeveMeta";
 import { TOTAL_SECONDS } from "@/constants";
 
 const CHAIN_ID = Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? 8453);
@@ -37,6 +37,7 @@ function formatTokenTime(second: number): string {
 
 export default function PressedView({ tokenId }: { tokenId: number }) {
   const { address } = useAccount();
+  const meta = useSleeveMeta(tokenId);
 
   const { data: pressedBy } = useReadContract({
     address: SOUND_CONTRACT_ADDRESS,
@@ -188,7 +189,7 @@ export default function PressedView({ tokenId }: { tokenId: number }) {
         {hasAudio && (
           <div className="grid gap-6 sm:grid-cols-[minmax(0,220px)_minmax(0,1fr)] sm:items-start sm:gap-8 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] lg:gap-12">
             <SleeveImage
-              src={sleeveMeta(tokenId)?.image ?? null}
+              src={meta?.image ?? null}
               size={680}
               sizes="(min-width: 1024px) 340px, (min-width: 640px) 220px, 70vw"
               priority
@@ -205,13 +206,13 @@ export default function PressedView({ tokenId }: { tokenId: number }) {
                 className="text-label text-white text-balance transition-opacity duration-500"
                 style={{ opacity: copyVisible ? 1 : 0 }}
               >
-                sleeve #{sleeveMeta(tokenId)?.second ?? tokenId} is saved onchain.
+                {meta ? `sleeve #${meta.second}` : "your sleeve"} is saved onchain.
               </p>
               <p
                 className="text-body text-white/60 transition-opacity duration-500"
                 style={{ opacity: sublineVisible ? 1 : 0 }}
               >
-                it plays at {formatTokenTime(sleeveMeta(tokenId)?.second ?? tokenId)} in the 4′33″.
+                {meta ? `it plays at ${formatTokenTime(meta.second)} in the 4′33″.` : "\u00a0"}
               </p>
               <button
                 onClick={togglePlay}
@@ -257,7 +258,7 @@ export default function PressedView({ tokenId }: { tokenId: number }) {
     <div className="max-w-md lg:max-w-4xl">
       <div className="grid gap-6 sm:grid-cols-[minmax(0,220px)_minmax(0,1fr)] sm:items-start sm:gap-8 lg:grid-cols-[minmax(0,340px)_minmax(0,1fr)] lg:gap-12">
         <SleeveImage
-          src={sleeveMeta(tokenId)?.image ?? null}
+          src={meta?.image ?? null}
           size={680}
           sizes="(min-width: 1024px) 340px, (min-width: 640px) 220px, 70vw"
           priority
@@ -268,7 +269,7 @@ export default function PressedView({ tokenId }: { tokenId: number }) {
           <div>
             <p className="text-caption uppercase tracking-[0.28em] text-paper/60">now showing</p>
             <p className="mt-1 text-[44px] lg:text-[64px] font-medium leading-[0.85] tracking-[-0.04em] tabular-nums text-paper">
-              {String(sleeveMeta(tokenId)?.second ?? tokenId).padStart(3, "0")}
+              {meta ? String(meta.second).padStart(3, "0") : "···"}
             </p>
             <p className="mt-3 text-body text-white/60">
               pressed by {shortAddress(pressedBy as string)}

@@ -10,7 +10,7 @@ import { getClient } from "@/lib/sleeves";
 
 const CHAIN_ID = Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? 8453);
 import SleeveImage from "@/components/SleeveImage";
-import { sleeveMeta } from "@/lib/sleeveIndex";
+import { useSleeveMeta } from "@/lib/useSleeveMeta";
 import { deriveSeed } from "@/lib/seed";
 import { generateAudio } from "@/lib/audio";
 import ShareSleeve from "@/components/ShareSleeve";
@@ -19,7 +19,42 @@ const publicClient = getClient();
 
 type Step = "idle" | "tx1" | "generating" | "tx2" | "done" | "error";
 
-export default function PressFlow({ tokenId, onComplete }: { tokenId: number; onComplete?: () => void }) {
+// Maps wallet and RPC failures to sentences. Never prints a raw viem message.
+export function toUserError(err: unknown): string {
+  const msg = err instanceof Error ? err.message : "";
+  const name = err instanceof Error ? err.name : "";
+
+  if (msg.startsWith("audio too large")) {
+    return "making the sound failed. try again.";
+  }
+  if (name === "UserRejectedRequestError" || /user rejected|user denied|rejected the request/i.test(msg)) {
+    return "you cancelled it. nothing was sent.";
+  }
+  if (/insufficient funds/i.test(msg)) {
+    return "not enough ETH on base to pay for gas.";
+  }
+  if (/chain mismatch|does not match the target chain|switch chain|chain not configured/i.test(msg)) {
+    return "your wallet is on the wrong network. switch to base and try again.";
+  }
+  if (name === "HttpRequestError" || /fetch failed|failed to fetch|timed out|network error/i.test(msg)) {
+    return "base didn't answer. check your connection and try again.";
+  }
+  if (/execution reverted|reverted/i.test(msg)) {
+    return "the contract refused this press. this second may already be pressed.";
+  }
+  return "the transaction didn't go through. try again.";
+}
+
+export default function PressFlow({
+  tokenId,
+  onComplete,
+  justClaimed = false,
+}: {
+  tokenId: number;
+  onComplete?: () => void;
+  // Set by the claim ritual: the press is mined, only the seal is left.
+  justClaimed?: boolean;
+}) {
   const router = useRouter();
   const { address } = useAccount();
   const { writeContractAsync } = useWriteContract();
@@ -55,6 +90,8 @@ export default function PressFlow({ tokenId, onComplete }: { tokenId: number; on
     chainId: CHAIN_ID,
     query: { enabled: isPressedData === true },
   });
+
+  const meta = useSleeveMeta(tokenId);
 
   // Once pressedBy + audioHex are loaded, decide: recovery mode or redirect
   useEffect(() => {
@@ -176,32 +213,6 @@ export default function PressFlow({ tokenId, onComplete }: { tokenId: number; on
     }
   }
 
-  // Maps wallet and RPC failures to sentences. Never prints a raw viem message.
-  function toUserError(err: unknown): string {
-    const msg = err instanceof Error ? err.message : "";
-    const name = err instanceof Error ? err.name : "";
-
-    if (msg.startsWith("audio too large")) {
-      return "making the sound failed. try again.";
-    }
-    if (name === "UserRejectedRequestError" || /user rejected|user denied|rejected the request/i.test(msg)) {
-      return "you cancelled it. nothing was sent.";
-    }
-    if (/insufficient funds/i.test(msg)) {
-      return "not enough ETH on base to pay for gas.";
-    }
-    if (/chain mismatch|does not match the target chain|switch chain|chain not configured/i.test(msg)) {
-      return "your wallet is on the wrong network. switch to base and try again.";
-    }
-    if (name === "HttpRequestError" || /fetch failed|failed to fetch|timed out|network error/i.test(msg)) {
-      return "base didn't answer. check your connection and try again.";
-    }
-    if (/execution reverted|reverted/i.test(msg)) {
-      return "the contract refused this press. this second may already be pressed.";
-    }
-    return "the transaction didn't go through. try again.";
-  }
-
   if (!address) {
     return (
       <div className="max-w-xs space-y-3">
@@ -221,7 +232,6 @@ export default function PressFlow({ tokenId, onComplete }: { tokenId: number; on
     return <p className="text-body text-white/60">reading Base…</p>;
   }
 
-  const meta = sleeveMeta(tokenId);
   const sleeveNumber = meta ? `#${meta.second}` : `token #${tokenId}`;
 
   return (
@@ -253,17 +263,26 @@ export default function PressFlow({ tokenId, onComplete }: { tokenId: number; on
       {/* Recovery mode: pressed but audio not sealed */}
       {recoveryMode && step === "idle" && (
         <div className="space-y-4 max-w-sm">
-          <div className="space-y-1">
-            <p className="text-label text-white/90 text-balance">sleeve {sleeveNumber} is reserved. the sound isn&apos;t saved.</p>
-            <p className="text-body text-white/60 text-pretty">
-              your first transaction went through. the second one, which saves the sound onchain, did not. one transaction left.
-            </p>
-          </div>
+          {justClaimed ? (
+            <div className="space-y-1">
+              <p className="text-label text-white/90 text-balance">sleeve {sleeveNumber} is yours. it is pressed.</p>
+              <p className="text-body text-white/60 text-pretty">
+                the sound comes from this block, this wallet, this moment. seal it to save it onchain. one signature left.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-1">
+              <p className="text-label text-white/90 text-balance">sleeve {sleeveNumber} is reserved. the sound isn&apos;t saved.</p>
+              <p className="text-body text-white/60 text-pretty">
+                your first transaction went through. the second one, which saves the sound onchain, did not. one transaction left.
+              </p>
+            </div>
+          )}
           <button
             onClick={handleResume}
             className="inline-flex min-h-[40px] min-w-[140px] items-center justify-center rounded-md border border-white/40 px-6 text-body hover:border-white/70 transition-[border-color,transform] duration-200 active:scale-[0.96]"
           >
-            save the sound →
+            {justClaimed ? "seal the sound →" : "save the sound →"}
           </button>
         </div>
       )}
