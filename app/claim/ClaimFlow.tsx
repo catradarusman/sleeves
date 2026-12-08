@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   useAccount,
   useCapabilities,
@@ -11,7 +11,14 @@ import {
   useWriteContract,
 } from "wagmi";
 import { waitForCallsStatus } from "wagmi/actions";
-import { decodeEventLog, encodeFunctionData, formatEther, type Log } from "viem";
+import {
+  decodeEventLog,
+  encodeFunctionData,
+  formatEther,
+  WaitForCallsStatusTimeoutError,
+  WaitForTransactionReceiptTimeoutError,
+  type Log,
+} from "viem";
 import ConnectButton from "@/components/ConnectButton";
 import PressFlow, { toUserError } from "@/app/press/[tokenId]/PressFlow";
 import {
@@ -29,7 +36,7 @@ import { getClient } from "@/lib/sleeves";
 const CHAIN_ID = Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? 8453);
 const publicClient = getClient();
 
-type Step = "idle" | "batch" | "tx1" | "tx2" | "error";
+type Step = "idle" | "start" | "batch" | "tx1" | "tx2" | "error";
 
 // The Sleeve minted to `to` in these logs, from the collection's Transfer event.
 function mintedTokenId(logs: Log[], to: string): number | null {
@@ -76,6 +83,8 @@ export default function ClaimFlow() {
   const [checked, setChecked] = useState(false);
   const [claimedId, setClaimedId] = useState<number | null>(null);
   const [pressed, setPressed] = useState(false);
+  // One claim at a time: a second click before the first render would buy two sleeves.
+  const claiming = useRef(false);
 
   const { data: reads, refetch } = useReadContracts({
     contracts: [
@@ -93,7 +102,7 @@ export default function ClaimFlow() {
   const atomic = capabilities?.[CHAIN_ID]?.atomic?.status;
   const canBatch = atomic === "supported" || atomic === "ready";
 
-  const busy = step === "batch" || step === "tx1" || step === "tx2";
+  const busy = step === "start" || step === "batch" || step === "tx1" || step === "tx2";
   const left = supply === undefined ? undefined : TOTAL_SECONDS - Number(supply);
 
   async function claimBatch(value: bigint, nextId: number) {
@@ -146,7 +155,9 @@ export default function ClaimFlow() {
   }
 
   async function handleClaim() {
-    if (!address) return;
+    if (!address || claiming.current) return;
+    claiming.current = true;
+    setStep("start");
     setError(null);
     try {
       // Fresh reads: the price is immutable, but supply moves with every buyer.
@@ -163,8 +174,12 @@ export default function ClaimFlow() {
     } catch (err) {
       setStep("error");
       const msg = err instanceof Error ? err.message : "";
+      // A timeout does not mean it failed: the claim can still land. Retrying would buy a second sleeve.
+      const timedOut = err instanceof WaitForCallsStatusTimeoutError || err instanceof WaitForTransactionReceiptTimeoutError;
       setError(
-        msg === "claim race"
+        timedOut
+          ? "base is slow to confirm. your claim may still go through. check your wallet's activity before you try again, or you may buy a second sleeve."
+          : msg === "claim race"
           ? "another collector claimed at the same moment. nothing was minted. try again."
           : msg === "sold out"
             ? `all ${TOTAL_SECONDS} seconds are claimed.`
@@ -172,6 +187,8 @@ export default function ClaimFlow() {
               ? "not enough ETH on base for the price and gas."
               : toUserError(err)
       );
+    } finally {
+      claiming.current = false;
     }
   }
 
@@ -292,6 +309,7 @@ export default function ClaimFlow() {
         <div role="status" className="space-y-2">
           <div className="flex items-baseline gap-1.5">
             <p className="text-caption text-white/60 font-mono">
+              {step === "start" && "reading base…"}
               {step === "batch" && "claiming and pressing…"}
               {step === "tx1" && "claiming a sleeve…"}
               {step === "tx2" && "pressing it…"}
@@ -301,7 +319,7 @@ export default function ClaimFlow() {
             </span>
           </div>
           <p className="text-caption text-white/60 tabular-nums">
-            {step === "batch" ? "1 of 2" : step === "tx1" ? "1 of 3" : "2 of 3"}
+            {step === "start" ? " " : step === "batch" ? "1 of 2" : step === "tx1" ? "1 of 3" : "2 of 3"}
           </p>
         </div>
       )}
