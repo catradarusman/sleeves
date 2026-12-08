@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { artUrl } from "@/lib/artUrl";
 
 type Props = {
   src: string | null;
@@ -38,7 +39,7 @@ export default function SleeveImage({ src, size, sizes, emptyLabel, priority = f
       )}
       {src && (
         <Image
-          src={src}
+          src={artUrl(src)}
           alt=""
           width={size}
           height={size}
