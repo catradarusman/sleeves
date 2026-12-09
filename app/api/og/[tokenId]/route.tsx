@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import { sleeveMeta } from "@/lib/sleeveIndex";
+import { artUrl } from "@/lib/artUrl";
 import { TOTAL_SECONDS } from "@/constants";
 import { isSleeveId, SITE_URL, trackTime } from "@/lib/share";
 
@@ -33,7 +34,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ tokenId:
   // its own.
   const base = process.env.NODE_ENV === "production" ? SITE_URL : new URL(req.url).origin;
   const art = meta
-    ? `${base}/_next/image?url=${encodeURIComponent(meta.image)}&w=640&q=75`
+    ? `${base}/_next/image?url=${encodeURIComponent(artUrl(meta.image))}&w=640&q=75`
     : null;
 
   return new ImageResponse(
